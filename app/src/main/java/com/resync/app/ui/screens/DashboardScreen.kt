@@ -59,6 +59,11 @@ import com.resync.app.ui.theme.*
 import com.resync.app.ui.viewmodel.MainViewModel
 import com.resync.app.util.FormatUtils
 import com.resync.app.data.model.BackupPaths
+import com.resync.app.data.model.SyncStatus
+import com.resync.app.util.showSafeToast
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import com.resync.app.engine.RootManagers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -991,7 +996,7 @@ fun DashboardScreen(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "Stdout",
+                                        text = stringResource(R.string.logs_button),
                                         fontSize = 11.sp,
                                         color = Color.White,
                                         fontWeight = FontWeight.Medium
@@ -1554,14 +1559,72 @@ fun DashboardScreen(
     }
 }
 
+private enum class BackupHistoryFilter { ALL, LOCAL, CLOUD }
+
 private data class BackupHistoryItem(
+    val id: String,
     val title: String,
+    val timestamp: Long,
     val timestampFormatted: String,
     val packagesCount: Int,
     val totalSizeFormatted: String,
     val sha256Hash: String,
-    val isDriveSynced: Boolean
+    val isCloud: Boolean,
+    val filePath: String = ""
 )
+
+private fun formatHashOrStatus(value: String): String {
+    val trimmed = value.trim()
+    val isHexHash = trimmed.length >= 32 && !trimmed.contains(" ") && trimmed.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' || it == '_' }
+    return if (isHexHash) {
+        "SHA-256: ${trimmed.take(12)}...${trimmed.takeLast(8)}"
+    } else {
+        trimmed
+    }
+}
+
+@Composable
+private fun HistoryFilterChip(
+    label: String,
+    count: Int,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    selectedColor: Color
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = if (isSelected) selectedColor.copy(alpha = 0.15f) else Color(0xFF1E2837),
+        border = BorderStroke(1.dp, if (isSelected) selectedColor.copy(alpha = 0.5f) else Color(0xFF263244)),
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .height(32.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = label,
+                fontSize = 11.5.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                color = if (isSelected) selectedColor else TextSecondary
+            )
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = if (isSelected) selectedColor.copy(alpha = 0.25f) else Color(0xFF131822)
+            ) {
+                Text(
+                    text = count.toString(),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isSelected) selectedColor else TextMuted,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                )
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1573,77 +1636,170 @@ private fun BackupHistoryBottomSheet(
     val context = LocalContext.current
     val completedOps by viewModel.completedOperations.collectAsStateWithLifecycle()
     val remoteBackupsState by viewModel.remoteBackupsState.collectAsStateWithLifecycle()
+    val dbBackupRecords by viewModel.backupRecords.collectAsStateWithLifecycle()
 
-    val historyItems = remember(completedOps, remoteBackupsState) {
-        val list = mutableListOf<BackupHistoryItem>()
+    var selectedFilter by remember { mutableStateOf(BackupHistoryFilter.ALL) }
+    var historyItems by remember { mutableStateOf<List<BackupHistoryItem>>(emptyList()) }
+    var isLoadingHistory by remember { mutableStateOf(true) }
 
-        // 1. A partir das operações concluídas reais no dispositivo
-        completedOps.forEach { op ->
-            val dateStr = SimpleDateFormat("dd/MM/yyyy • HH:mm", Locale.getDefault()).format(Date(op.timestamp))
-            val hashVal = op.containerFile?.name ?: ("sha256_" + (op.id.hashCode().toString().take(8).padStart(8, '0')))
-            val sizeFormatted = if (op.totalBytesEstimated > 0L) {
-                FormatUtils.formatBytes(op.totalBytesEstimated)
-            } else if (op.bytesProcessed > 0L) {
-                FormatUtils.formatBytes(op.bytesProcessed)
-            } else {
-                "0 B"
-            }
-            list.add(
-                BackupHistoryItem(
-                    title = op.title.ifBlank { "Backup Local #${op.id.takeLast(4)}" },
-                    timestampFormatted = dateStr,
-                    packagesCount = if (op.totalItems > 0) op.totalItems else 1,
-                    totalSizeFormatted = sizeFormatted,
-                    sha256Hash = hashVal,
-                    isDriveSynced = op.destinationOrSource.contains("cloud", ignoreCase = true) || op.destinationOrSource.contains("drive", ignoreCase = true)
-                )
-            )
-        }
+    LaunchedEffect(completedOps, remoteBackupsState, dbBackupRecords) {
+        withContext(Dispatchers.IO) {
+            val localList = mutableListOf<BackupHistoryItem>()
+            val cloudList = mutableListOf<BackupHistoryItem>()
+            val seenLocalKeys = mutableSetOf<String>()
 
-        // 2. A partir dos snapshots reais do Google Drive
-        if (remoteBackupsState is RemoteBackupsState.Loaded) {
-            val remoteList = (remoteBackupsState as RemoteBackupsState.Loaded).backups
-            remoteList.forEach { driveFile ->
-                val dateStr = SimpleDateFormat("dd/MM/yyyy • HH:mm", Locale.getDefault()).format(Date(driveFile.modifiedTime))
-                val hashVal = if (!driveFile.md5Checksum.isNullOrBlank()) "Backup verificado" else context.getString(R.string.app_detail_cloud_backup)
-                list.add(
-                    BackupHistoryItem(
-                        title = driveFile.name.removeSuffix(".tar.zst").removeSuffix(".zst"),
-                        timestampFormatted = dateStr,
-                        packagesCount = 1,
-                        totalSizeFormatted = FormatUtils.formatBytes(driveFile.sizeBytes),
-                        sha256Hash = hashVal,
-                        isDriveSynced = true
-                    )
-                )
-            }
-        }
+            // 1. A partir de backupRecords persistidos no banco de dados local
+            dbBackupRecords.forEach { rec ->
+                val isLocalRec = rec.syncStatus == SyncStatus.LOCAL_ONLY ||
+                        rec.destination.contains("Internal", ignoreCase = true) ||
+                        rec.destination.contains("Local", ignoreCase = true) ||
+                        (rec.driveFileId.isNullOrBlank() && File(rec.filePath).exists())
 
-        // 3. A partir de arquivos de backup locais existentes no armazenamento
-        try {
-            val dirs = BackupPaths.getAllLocalBackupDirs(context)
-            dirs.forEach { dir ->
-                if (dir.exists() && dir.isDirectory) {
-                    val files = dir.listFiles { f -> BackupPaths.isBackupContainerFile(f) } ?: emptyArray()
-                    files.forEach { f ->
-                        val dateStr = SimpleDateFormat("dd/MM/yyyy • HH:mm", Locale.getDefault()).format(Date(f.lastModified()))
-                        val hashVal = "local_sha256_" + (f.name.hashCode().toString().take(8).padStart(8, '0'))
-                        list.add(
+                if (isLocalRec) {
+                    val file = File(rec.filePath)
+                    val fileExists = file.exists()
+                    val key = (rec.id.ifBlank { file.nameWithoutExtension }).lowercase()
+                    if (seenLocalKeys.add(key)) {
+                        val dateStr = SimpleDateFormat("dd/MM/yyyy • HH:mm", Locale.getDefault()).format(Date(rec.timestamp))
+                        val size = if (rec.sizeBytes > 0L) rec.sizeBytes else if (fileExists) file.length() else 0L
+                        localList.add(
                             BackupHistoryItem(
-                                title = f.nameWithoutExtension,
+                                id = rec.id,
+                                title = rec.title.ifBlank { file.nameWithoutExtension },
+                                timestamp = rec.timestamp,
                                 timestampFormatted = dateStr,
-                                packagesCount = 1,
-                                totalSizeFormatted = FormatUtils.formatBytes(f.length()),
-                                sha256Hash = hashVal,
-                                isDriveSynced = false
+                                packagesCount = if (rec.itemCount > 0) rec.itemCount else if (rec.includedAppsCount > 0) rec.includedAppsCount else 1,
+                                totalSizeFormatted = FormatUtils.formatBytes(size),
+                                sha256Hash = rec.checksumSha256.ifBlank { "local_sha256_" + rec.id.hashCode().toString().take(8).padStart(8, '0') },
+                                isCloud = false,
+                                filePath = rec.filePath
                             )
                         )
                     }
                 }
             }
-        } catch (_: Throwable) {}
 
-        list.distinctBy { it.title + it.timestampFormatted }
+            // 2. A partir das operações concluídas recentes no dispositivo
+            completedOps.forEach { op ->
+                val containerFile = op.containerFile
+                val key = (containerFile?.nameWithoutExtension ?: op.id).lowercase()
+                if (seenLocalKeys.add(key)) {
+                    val dateStr = SimpleDateFormat("dd/MM/yyyy • HH:mm", Locale.getDefault()).format(Date(op.timestamp))
+                    val size = if (op.totalBytesEstimated > 0L) op.totalBytesEstimated else if (op.bytesProcessed > 0L) op.bytesProcessed else containerFile?.length() ?: 0L
+                    localList.add(
+                        BackupHistoryItem(
+                            id = op.id,
+                            title = op.title.ifBlank { containerFile?.nameWithoutExtension ?: "Backup Local #${op.id.takeLast(4)}" },
+                            timestamp = op.timestamp,
+                            timestampFormatted = dateStr,
+                            packagesCount = if (op.totalItems > 0) op.totalItems else 1,
+                            totalSizeFormatted = FormatUtils.formatBytes(size),
+                            sha256Hash = containerFile?.name ?: ("sha256_" + op.id.hashCode().toString().take(8).padStart(8, '0')),
+                            isCloud = false,
+                            filePath = containerFile?.absolutePath ?: ""
+                        )
+                    )
+                }
+            }
+
+            // 3. A partir do escaneamento real dos diretórios em BackupPaths (recursivo até profundidade 4)
+            try {
+                val dirs = BackupPaths.getAllLocalBackupDirs(context)
+                dirs.forEach { dir ->
+                    if (dir.exists() && dir.isDirectory) {
+                        dir.walkTopDown().maxDepth(4).forEach { f ->
+                            if (f.isFile && f.length() > 64L && BackupPaths.isBackupContainerFile(f)) {
+                                val key = f.nameWithoutExtension.lowercase()
+                                if (seenLocalKeys.add(key)) {
+                                    val dateStr = SimpleDateFormat("dd/MM/yyyy • HH:mm", Locale.getDefault()).format(Date(f.lastModified()))
+                                    var count = 1
+                                    var friendlyTitle = f.nameWithoutExtension
+
+                                    // Tenta enriquecer com .index.json local caso exista
+                                    val indexFile = File(f.parentFile, "${f.nameWithoutExtension}.index.json")
+                                    if (indexFile.exists()) {
+                                        try {
+                                            val jsonStr = indexFile.readText(Charsets.UTF_8)
+                                            val jsonObj = JSONObject(jsonStr)
+                                            if (jsonObj.has("title")) {
+                                                friendlyTitle = jsonObj.optString("title", friendlyTitle)
+                                            }
+                                            if (jsonObj.has("itemCount")) {
+                                                count = jsonObj.optInt("itemCount", 1)
+                                            } else if (jsonObj.has("items")) {
+                                                count = jsonObj.optJSONArray("items")?.length() ?: 1
+                                            }
+                                        } catch (_: Throwable) {}
+                                    }
+
+                                    localList.add(
+                                        BackupHistoryItem(
+                                            id = f.nameWithoutExtension,
+                                            title = friendlyTitle,
+                                            timestamp = f.lastModified(),
+                                            timestampFormatted = dateStr,
+                                            packagesCount = count,
+                                            totalSizeFormatted = FormatUtils.formatBytes(f.length()),
+                                            sha256Hash = "local_sha256_" + (f.name.hashCode().toString().take(8).padStart(8, '0')),
+                                            isCloud = false,
+                                            filePath = f.absolutePath
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (_: Throwable) {}
+
+            // 4. A partir dos pacotes reais do Google Drive (FILTRANDO arquivos auxiliares .index.json e manifest)
+            if (remoteBackupsState is RemoteBackupsState.Loaded) {
+                val remoteList = (remoteBackupsState as RemoteBackupsState.Loaded).backups
+                val packageFiles = remoteList.filterNot { file ->
+                    file.name.endsWith(".index.json", ignoreCase = true) ||
+                    file.name.contains("manifest", ignoreCase = true) ||
+                    file.name.endsWith(".json", ignoreCase = true)
+                }
+
+                val seenCloudKeys = mutableSetOf<String>()
+                packageFiles.forEach { driveFile ->
+                    val key = driveFile.name.lowercase()
+                    if (seenCloudKeys.add(key)) {
+                        val dateStr = SimpleDateFormat("dd/MM/yyyy • HH:mm", Locale.getDefault()).format(Date(driveFile.modifiedTime))
+                        val hashVal = if (!driveFile.md5Checksum.isNullOrBlank()) "Backup verificado" else context.getString(R.string.app_detail_cloud_backup)
+                        cloudList.add(
+                            BackupHistoryItem(
+                                id = driveFile.id,
+                                title = driveFile.name.removeSuffix(".tar.zst").removeSuffix(".zst").removeSuffix(".resync").removeSuffix(".svb").removeSuffix(".zip"),
+                                timestamp = driveFile.modifiedTime,
+                                timestampFormatted = dateStr,
+                                packagesCount = 1,
+                                totalSizeFormatted = FormatUtils.formatBytes(driveFile.sizeBytes),
+                                sha256Hash = hashVal,
+                                isCloud = true,
+                                filePath = ""
+                            )
+                        )
+                    }
+                }
+            }
+
+            // Unifica e ordena por timestamp DESC (mais recente primeiro)
+            val combined = (localList + cloudList).sortedByDescending { it.timestamp }
+            historyItems = combined
+            isLoadingHistory = false
+        }
+    }
+
+    // Filtros rápidos
+    val localCount = remember(historyItems) { historyItems.count { !it.isCloud } }
+    val cloudCount = remember(historyItems) { historyItems.count { it.isCloud } }
+    val filteredItems = remember(historyItems, selectedFilter) {
+        when (selectedFilter) {
+            BackupHistoryFilter.ALL -> historyItems
+            BackupHistoryFilter.LOCAL -> historyItems.filter { !it.isCloud }
+            BackupHistoryFilter.CLOUD -> historyItems.filter { it.isCloud }
+        }
     }
 
     ModalBottomSheet(
@@ -1714,9 +1870,43 @@ private fun BackupHistoryBottomSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            if (historyItems.isEmpty()) {
+            // 3 Chips de Filtro Rápidos: Todos / Local / Google Drive
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HistoryFilterChip(
+                    label = stringResource(R.string.history_filter_all),
+                    count = historyItems.size,
+                    isSelected = selectedFilter == BackupHistoryFilter.ALL,
+                    onClick = { selectedFilter = BackupHistoryFilter.ALL },
+                    selectedColor = Color(0xFF38BDF8)
+                )
+
+                HistoryFilterChip(
+                    label = stringResource(R.string.history_filter_local),
+                    count = localCount,
+                    isSelected = selectedFilter == BackupHistoryFilter.LOCAL,
+                    onClick = { selectedFilter = BackupHistoryFilter.LOCAL },
+                    selectedColor = Color(0xFF38BDF8)
+                )
+
+                HistoryFilterChip(
+                    label = stringResource(R.string.history_filter_cloud),
+                    count = cloudCount,
+                    isSelected = selectedFilter == BackupHistoryFilter.CLOUD,
+                    onClick = { selectedFilter = BackupHistoryFilter.CLOUD },
+                    selectedColor = Color(0xFF10B981)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (filteredItems.isEmpty()) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1753,14 +1943,14 @@ private fun BackupHistoryBottomSheet(
                     }
                 }
             } else {
-                // Lista de Backups
+                // Lista de Backups Unificada
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    historyItems.forEach { item ->
+                    filteredItems.forEach { item ->
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1769,7 +1959,7 @@ private fun BackupHistoryBottomSheet(
                             colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2230))
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                // Top Row: Título + Badge de Status
+                                // Top Row: Título + Badge de Origem
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1785,38 +1975,46 @@ private fun BackupHistoryBottomSheet(
                                         overflow = TextOverflow.Ellipsis
                                     )
 
+                                    Spacer(modifier = Modifier.width(8.dp))
+
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = if (item.isDriveSynced) Color(0xFF0D281E) else Color(0xFF1E2837),
-                                        border = BorderStroke(0.6.dp, if (item.isDriveSynced) Color(0xFF10B981).copy(alpha = 0.4f) else Color(0xFF38BDF8).copy(alpha = 0.4f))
+                                        color = if (item.isCloud) Color(0xFF0D281E) else Color(0xFF0F1E36),
+                                        border = BorderStroke(0.6.dp, if (item.isCloud) Color(0xFF10B981).copy(alpha = 0.4f) else Color(0xFF38BDF8).copy(alpha = 0.4f))
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp),
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Icon(
-                                                imageVector = if (item.isDriveSynced) Icons.Default.CloudDone else Icons.Default.Save,
+                                                imageVector = if (item.isCloud) Icons.Default.CloudDone else Icons.Default.Folder,
                                                 contentDescription = null,
-                                                tint = if (item.isDriveSynced) Color(0xFF10B981) else Color(0xFF38BDF8),
+                                                tint = if (item.isCloud) Color(0xFF10B981) else Color(0xFF38BDF8),
                                                 modifier = Modifier.size(12.dp)
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text(
-                                                text = if (item.isDriveSynced) "Google Drive" else "Local",
+                                                text = if (item.isCloud) stringResource(R.string.history_filter_cloud) else stringResource(R.string.history_badge_local),
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (item.isDriveSynced) Color(0xFF10B981) else Color(0xFF38BDF8)
+                                                color = if (item.isCloud) Color(0xFF10B981) else Color(0xFF38BDF8)
                                             )
                                         }
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(6.dp))
 
-                                // Métricas: Data/Hora e Pacotes
+                                // Métricas: Data/Hora e Pacotes (com pluralização correta)
+                                val packagesText = if (item.packagesCount == 1) {
+                                    stringResource(R.string.history_packages_count_one)
+                                } else {
+                                    stringResource(R.string.history_packages_count_many, item.packagesCount)
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         text = item.timestampFormatted,
@@ -1825,7 +2023,7 @@ private fun BackupHistoryBottomSheet(
                                         fontWeight = FontWeight.Medium
                                     )
                                     Text(
-                                        text = "${item.packagesCount} pacotes • ${item.totalSizeFormatted}",
+                                        text = "$packagesText • ${item.totalSizeFormatted}",
                                         fontSize = 11.5.sp,
                                         color = TextSecondary,
                                         fontFamily = FontFamily.Monospace
@@ -1834,7 +2032,8 @@ private fun BackupHistoryBottomSheet(
 
                                 Spacer(modifier = Modifier.height(8.dp))
 
-                                // Caixa SHA-256 com botão Copiar
+                                // Caixa SHA-256 com botão Copiar (sem truncar incorretamente texto de status)
+                                val formattedHash = formatHashOrStatus(item.sha256Hash)
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(8.dp),
@@ -1855,18 +2054,20 @@ private fun BackupHistoryBottomSheet(
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = "SHA-256: ${item.sha256Hash.take(12)}...${item.sha256Hash.takeLast(8)}",
+                                            text = formattedHash,
                                             fontFamily = FontFamily.Monospace,
                                             fontSize = 10.5.sp,
                                             color = Color(0xFFE2E8F0),
-                                            modifier = Modifier.weight(1f)
+                                            modifier = Modifier.weight(1f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         IconButton(
                                             onClick = {
                                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                                val clip = ClipData.newPlainText("SHA-256", item.sha256Hash)
+                                                val clip = ClipData.newPlainText("Hash / Status", item.sha256Hash)
                                                 clipboard.setPrimaryClip(clip)
-                                                Toast.makeText(context, "Hash SHA-256 copiado!", Toast.LENGTH_SHORT).show()
+                                                context.showSafeToast(context.getString(R.string.history_hash_copied))
                                             },
                                             modifier = Modifier.size(24.dp)
                                         ) {
@@ -1882,7 +2083,7 @@ private fun BackupHistoryBottomSheet(
 
                                 Spacer(modifier = Modifier.height(8.dp))
 
-                                // Botão Restaurar Snapshot
+                                // Botão Restaurar Backup
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.End
@@ -2463,20 +2664,20 @@ private fun ChangelogModal(
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = stringResource(R.string.changelog_title_v48),
+                text = stringResource(R.string.changelog_title_v49),
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary
             )
             Text(
-                text = stringResource(R.string.changelog_subtitle_v48),
+                text = stringResource(R.string.changelog_subtitle_v49),
                 fontSize = 12.5.sp,
                 color = TextSecondary
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Scrollable Bento Pillars (v1.0.48 - 3 Pillars)
+            // Scrollable Bento Pillars (v1.0.49 - 3 Pillars)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2484,32 +2685,32 @@ private fun ChangelogModal(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Pilar 1: Cards de Categorias 100% Uniformes
+                // Pilar 1: Histórico de Backups Unificado
                 ChangelogPillarCard(
-                    icon = Icons.Default.GridView,
+                    icon = Icons.Default.History,
                     accentColor = Color(0xFF38BDF8),
-                    title = stringResource(R.string.changelog_v48_p1_title),
-                    description = stringResource(R.string.changelog_v48_p1_desc),
+                    title = stringResource(R.string.changelog_v49_p1_title),
+                    description = stringResource(R.string.changelog_v49_p1_desc),
                     cardBg = bentoCard,
                     borderColor = bentoBorder
                 )
 
-                // Pilar 2: Botões da Barra Sem Textos Cortados
+                // Pilar 2: Interface Clara e Sem Jargões
                 ChangelogPillarCard(
-                    icon = Icons.Default.SwapHoriz,
+                    icon = Icons.Default.AutoFixHigh,
                     accentColor = Color(0xFF00FF88),
-                    title = stringResource(R.string.changelog_v48_p2_title),
-                    description = stringResource(R.string.changelog_v48_p2_desc),
+                    title = stringResource(R.string.changelog_v49_p2_title),
+                    description = stringResource(R.string.changelog_v49_p2_desc),
                     cardBg = bentoCard,
                     borderColor = bentoBorder
                 )
 
-                // Pilar 3: Exclusão Segura e Sem Sobreposição
+                // Pilar 3: Notificação Automática no Telegram
                 ChangelogPillarCard(
-                    icon = Icons.Default.DeleteOutline,
+                    icon = Icons.Default.Send,
                     accentColor = Color(0xFFA855F7),
-                    title = stringResource(R.string.changelog_v48_p3_title),
-                    description = stringResource(R.string.changelog_v48_p3_desc),
+                    title = stringResource(R.string.changelog_v49_p3_title),
+                    description = stringResource(R.string.changelog_v49_p3_desc),
                     cardBg = bentoCard,
                     borderColor = bentoBorder
                 )

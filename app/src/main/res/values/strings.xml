@@ -64,7 +64,7 @@
     <string name="active_clean_desc">Cleanup</string>
     <string name="active_completed">Completed</string>
     <string name="active_compression">Compression</string>
-    <string name="active_daemon_ready">Daemon ready. System logs available.</string>
+    <string name="active_daemon_ready">System ready. Execution logs available.</string>
     <string name="active_drive_active">Drive Active</string>
     <string name="active_flow_realtime">Real-time stream</string>
     <string name="active_not_configured">Not configured</string>
@@ -281,9 +281,9 @@
     <string name="cat_grant_permissions_req">Grant requested permissions.</string>
     <string name="cat_grant_sms_perm">Grant SMS permission to read and export messages.</string>
     <string name="cat_installed_apps_count">Installed Applications (%1$d)</string>
-    <string name="cat_local_snapshots_history">LOCAL SNAPSHOTS HISTORY (%1$d)</string>
+    <string name="cat_local_snapshots_history">LOCAL BACKUPS (%1$d)</string>
     <string name="cat_multiple_msgs">Multiple msgs</string>
-    <string name="cat_no_local_snapshots">No local snapshot on device</string>
+    <string name="cat_no_local_snapshots">No local backups found on this device.</string>
     <string name="cat_no_records_found">No records found.</string>
     <string name="cat_private_dns_config">Private DNS Configuration</string>
     <string name="cat_restore_calls">Restore Calls</string>
@@ -449,7 +449,7 @@
     <string name="custom_compression_stored">STORE (Fast)</string>
     <string name="custom_compression_title">COMPRESSION</string>
     <string name="custom_options_desc">Configure advanced archiving, data and cloud options:</string>
-    <string name="daemon_ready_records_available">Daemon ready. System logs available.</string>
+    <string name="daemon_ready_records_available">System ready. Execution logs available.</string>
     <string name="dash_stats_title">Applications Status</string>
     <string name="dash_storage_title">Storage</string>
     <string name="dashboard_active_badge">%1$d ACTIVE</string>
@@ -496,7 +496,7 @@
     <string name="dashboard_root_status">Root Status</string>
     <string name="dashboard_root_strict">Full access active</string>
     <string name="dashboard_root_user_mode">User Mode (no su)</string>
-    <string name="dashboard_sandbox_default">Sandbox (Default Mode)</string>
+    <string name="dashboard_sandbox_default">Standard Mode (Non-Root)</string>
     <string name="dashboard_section_bluetooth">Bluetooth</string>
     <string name="dashboard_section_calls">Calls</string>
     <string name="dashboard_section_contacts">Contacts</string>
@@ -1089,7 +1089,7 @@
     <string name="status_uploading">Uploading</string>
     <string name="status_waiting">Waiting</string>
     <string name="status_yes">Yes</string>
-    <string name="stdout_copied">Stdout copied to clipboard!</string>
+    <string name="stdout_copied">Execution log copied to clipboard!</string>
     <string name="stdout_daemon_console">Execution log</string>
     <string name="storage_active_clean_session">Active Cleaning Session</string>
     <string name="storage_active_verification">Active verification</string>
@@ -1114,7 +1114,7 @@
     <string name="storage_devices">Storage Devices</string>
     <string name="storage_documents_total">Documents</string>
     <string name="storage_exp_protected_desc">The folder "%1$s" is a system partition or protected area.</string>
-    <string name="storage_exp_root_req_desc">The backup may be large and time-consuming, and will require Root authorization to preserve permissions and SELinux metadata.</string>
+    <string name="storage_exp_root_req_desc">The backup may be large and time-consuming, and will require Root authorization to preserve permissions and system metadata.</string>
     <string name="storage_explore_storage">Explore Storage</string>
     <string name="storage_external_data">External Data</string>
     <string name="storage_file_delete_err_toast">Failed to delete file</string>
@@ -1455,4 +1455,26 @@
     <string name="changelog_v48_p2_desc">Concise button labels, 40dp uniform height, and optimized padding preventing text clipping on narrow screens.</string>
     <string name="changelog_v48_p3_title">Safe &amp; Unobstructed Deletion</string>
     <string name="changelog_v48_p3_desc">Clear, dedicated label deletion button with full spacing avoiding any overlap with the floating action button.</string>
+    <!-- v1.0.49 additions -->
+    <string name="cat_cloud_snapshots_history">GOOGLE DRIVE BACKUPS (%1$d)</string>
+    <string name="cat_status_ready">● READY</string>
+    <string name="wallpaper_high_quality">High quality</string>
+    <string name="history_packages_count_one">1 package</string>
+    <string name="history_packages_count_many">%1$d packages</string>
+    <string name="history_filter_all">All</string>
+    <string name="history_filter_local">Local</string>
+    <string name="history_filter_cloud">Google Drive</string>
+    <string name="history_badge_local">Local Storage</string>
+    <string name="history_hash_copied">Hash copied to clipboard!</string>
+    <string name="system_tag">SYSTEM</string>
+
+    <!-- Changelog v1.0.49 -->
+    <string name="changelog_title_v49">ReSync v1.0.49</string>
+    <string name="changelog_subtitle_v49">Unified Local &amp; Drive History, Jargon Cleanup and Telegram Notifications</string>
+    <string name="changelog_v49_p1_title">Unified Backup History (Local + Drive)</string>
+    <string name="changelog_v49_p1_desc">Full aggregation of local storage files and Google Drive backups with filter chips, deduplication, and accurate package counts.</string>
+    <string name="changelog_v49_p2_title">Human &amp; Jargon-Free Interface</string>
+    <string name="changelog_v49_p2_desc">Eliminated snapshot references, technical constants like ARGB_8888, and engineering codes in favor of human terminology.</string>
+    <string name="changelog_v49_p3_title">Automated Telegram Release Broadcast</string>
+    <string name="changelog_v49_p3_desc">Integrated GitHub Actions release notification with formatted changelog, direct download link, and community invite.</string>
 </resources>

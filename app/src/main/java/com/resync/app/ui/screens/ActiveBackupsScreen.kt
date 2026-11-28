@@ -973,7 +973,7 @@ fun ActiveBackupsScreen(
                                 Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF10B981)))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "stdout daemon console",
+                                    text = stringResource(R.string.stdout_daemon_console),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
@@ -995,10 +995,10 @@ fun ActiveBackupsScreen(
                                                 "[$timeStr] [${log.tag}] ${log.message}"
                                             }
                                         } else {
-                                            "[DAEMON] Daemon ready • System logs available."
+                                            "[" + context.getString(R.string.system_tag) + "] " + context.getString(R.string.active_daemon_ready)
                                         }
                                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        val clip = ClipData.newPlainText("Stdout Console", logText)
+                                        val clip = ClipData.newPlainText(context.getString(R.string.stdout_daemon_console), logText)
                                         clipboard.setPrimaryClip(clip)
                                         context.showSafeToast(context.getString(R.string.stdout_copied))
                                     }
@@ -1055,7 +1055,7 @@ fun ActiveBackupsScreen(
                                         StdoutLogLine(time = timeStr, tag = logEntry.tag.take(10), tagColor = tagColor, msg = logEntry.message)
                                     }
                                 } else {
-                                    StdoutLogLine(time = "--:--:--", tag = "DAEMON", tagColor = Color(0xFF10B981), msg = stringResource(R.string.active_daemon_ready))
+                                    StdoutLogLine(time = "--:--:--", tag = stringResource(R.string.system_tag), tagColor = Color(0xFF10B981), msg = stringResource(R.string.active_daemon_ready))
                                 }
                             }
                         }

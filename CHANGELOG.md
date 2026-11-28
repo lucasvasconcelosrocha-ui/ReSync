@@ -4,6 +4,26 @@ Todas as mudanças notáveis deste projeto são documentadas neste arquivo.
 
 ---
 
+## [1.0.49] - 2026-11-28
+
+### 🗂️ Histórico de Backups Unificado (Local + Google Drive) e Limpo
+- **Agregação Completa em Background:** Unificação total e em segundo plano (`Dispatchers.IO`) dos backups locais (registros do banco de dados, operações recentes e escaneamento profundo recursivo dos diretórios `ReSyncBackups`) com os pacotes da nuvem no Google Drive.
+- **Filtros Rápidos no Topo:** Adição de 3 chips de filtro dinâmicos no topo do modal de histórico: **Todos**, **Local** e **Google Drive**, com contadores em tempo real para navegação instantânea.
+- **Badges de Origem:** Identificação visual imediata da origem de cada backup, com selo azul/ciano *Armazenamento Local* e selo verde *Google Drive*.
+- **Filtragem de Arquivos Auxiliares e Deduplicação:** Omissão de arquivos de índice internos (`.index.json`, `label_manifest.json`) como cards independentes, utilizando-os para enriquecer o pacote principal com contagem real e título amigável sem qualquer duplicata.
+- **Ajuste de Truncamento SHA-256 e Pluralização:** Correção do truncamento do campo de hash para aplicar abreviação apenas em strings hexadecimais longas (preservando rótulos de status como *Backup verificado* na íntegra) e pluralização correta (*1 pacote* / *X pacotes*).
+
+### 🗣️ Eliminação de "Snapshot" e Jargões Técnicos Residuais
+- **Humanização Completa da Interface:** Substituição de 100% das menções residuais à palavra *snapshot* por *backup* (incluindo cabeçalhos e telas secundárias de papéis de parede).
+- **Remoção de Constantes Técnicas:** O selo *• SURFACE* foi substituído pelo amigável *• PRONTO* / *• READY*, e a constante *ARGB_8888* foi eliminada em favor de *Alta qualidade* / *High quality* junto à resolução limpa.
+- **Consistência Bilíngue e Notificações Seguras:** Todas as notificações de cópia de hash e registros utilizam `showSafeToast` na Main Thread sem travamentos ou jargões de daemon/stdout.
+
+### 📣 Envio Automático do Changelog no Telegram via GitHub Actions
+- **Notificação Integrada de Releases:** Etapa automatizada `Notify Telegram Channel` no workflow de release com formatação em HTML limpo, apresentação oficial do projeto, destaques da versão atual, link direto para download do APK no GitHub e convite para a comunidade oficial no Telegram.
+- **Resiliência e Continuidade:** Execução protegida por `continue-on-error: true` com validação de credenciais via `secrets.TELEGRAM_BOT_TOKEN` e `secrets.TELEGRAM_CHAT_ID` sem impactar a publicação no GitHub em caso de oscilações de rede.
+
+---
+
 ## [1.0.48] - 2026-11-25
 
 ### 📐 Altura 100% Uniforme nos 8 Cards de Componentes da Etiqueta

@@ -64,7 +64,7 @@
     <string name="active_clean_desc">Limpeza</string>
     <string name="active_completed">Concluído</string>
     <string name="active_compression">Compressão</string>
-    <string name="active_daemon_ready">Daemon pronto. Registros do sistema disponíveis.</string>
+    <string name="active_daemon_ready">Sistema pronto. Registros disponíveis.</string>
     <string name="active_drive_active">Drive Ativo</string>
     <string name="active_flow_realtime">Fluxo em tempo real</string>
     <string name="active_not_configured">Não configurado</string>
@@ -281,9 +281,9 @@
     <string name="cat_grant_permissions_req">Conceda as permissões solicitadas.</string>
     <string name="cat_grant_sms_perm">Conceda permissão de SMS para ler e exportar mensagens.</string>
     <string name="cat_installed_apps_count">Aplicativos Instalados (%1$d)</string>
-    <string name="cat_local_snapshots_history">HISTÓRICO DE SNAPSHOTS LOCAIS (%1$d)</string>
+    <string name="cat_local_snapshots_history">BACKUPS LOCAIS (%1$d)</string>
     <string name="cat_multiple_msgs">Múltiplas msgs</string>
-    <string name="cat_no_local_snapshots">Nenhum snapshot local no dispositivo</string>
+    <string name="cat_no_local_snapshots">Nenhum backup local encontrado no dispositivo.</string>
     <string name="cat_no_records_found">Nenhum registro encontrado.</string>
     <string name="cat_private_dns_config">Configuração de DNS Privado</string>
     <string name="cat_restore_calls">Restaurar Chamadas</string>
@@ -449,7 +449,7 @@
     <string name="custom_compression_stored">STORE (Rápido)</string>
     <string name="custom_compression_title">COMPRESSÃO</string>
     <string name="custom_options_desc">Configure opções avançadas de arquivamento, dados e nuvem:</string>
-    <string name="daemon_ready_records_available">Daemon pronto. Registros do sistema disponíveis.</string>
+    <string name="daemon_ready_records_available">Sistema pronto. Registros disponíveis.</string>
     <string name="dash_stats_title">Status dos Aplicativos</string>
     <string name="dash_storage_title">Armazenamento</string>
     <string name="dashboard_active_badge">%1$d ATIVOS</string>
@@ -496,7 +496,7 @@
     <string name="dashboard_root_status">Status de Root</string>
     <string name="dashboard_root_strict">Acesso total ativo</string>
     <string name="dashboard_root_user_mode">Modo Usuário (sem su)</string>
-    <string name="dashboard_sandbox_default">Sandbox (Modo Padrão)</string>
+    <string name="dashboard_sandbox_default">Modo Padrão (Sem Root)</string>
     <string name="dashboard_section_bluetooth">Bluetooth</string>
     <string name="dashboard_section_calls">Chamadas</string>
     <string name="dashboard_section_contacts">Contatos</string>
@@ -1089,7 +1089,7 @@
     <string name="status_uploading">Enviando</string>
     <string name="status_waiting">Aguardando</string>
     <string name="status_yes">Sim</string>
-    <string name="stdout_copied">Stdout copiado para a área de transferência!</string>
+    <string name="stdout_copied">Registro de execução copiado para a área de transferência!</string>
     <string name="stdout_daemon_console">Registro de execução</string>
     <string name="storage_active_clean_session">Sessão Limpeza Ativa</string>
     <string name="storage_active_verification">Verificação ativa</string>
@@ -1114,7 +1114,7 @@
     <string name="storage_devices">Dispositivos de Armazenamento</string>
     <string name="storage_documents_total">Documentos</string>
     <string name="storage_exp_protected_desc">A pasta "%1$s" é uma partição ou área protegida do sistema.</string>
-    <string name="storage_exp_root_req_desc">O backup pode ser grande e demorado, e exigirá autorização Root para preservar permissões e metadados SELinux.</string>
+    <string name="storage_exp_root_req_desc">O backup pode ser grande e demorado, e exigirá autorização Root para preservar permissões e metadados do sistema.</string>
     <string name="storage_explore_storage">Explorar Armazenamento</string>
     <string name="storage_external_data">Dados Externos</string>
     <string name="storage_file_delete_err_toast">Falha ao excluir o arquivo</string>
@@ -1455,4 +1455,26 @@
     <string name="changelog_v48_p2_desc">Rótulos concisos, altura uniforme de 40dp e padding otimizado para evitar cortes em telas estreitas.</string>
     <string name="changelog_v48_p3_title">Exclusão Segura e Sem Sobreposição</string>
     <string name="changelog_v48_p3_desc">Botão de exclusão com rótulo curto, ponto único e espaçamento garantindo que o FAB nunca o encubra.</string>
+    <!-- v1.0.49 additions -->
+    <string name="cat_cloud_snapshots_history">BACKUPS NO GOOGLE DRIVE (%1$d)</string>
+    <string name="cat_status_ready">● PRONTO</string>
+    <string name="wallpaper_high_quality">Alta qualidade</string>
+    <string name="history_packages_count_one">1 pacote</string>
+    <string name="history_packages_count_many">%1$d pacotes</string>
+    <string name="history_filter_all">Todos</string>
+    <string name="history_filter_local">Local</string>
+    <string name="history_filter_cloud">Google Drive</string>
+    <string name="history_badge_local">Armazenamento Local</string>
+    <string name="history_hash_copied">Hash copiado para a área de transferência!</string>
+    <string name="system_tag">SISTEMA</string>
+
+    <!-- Changelog v1.0.49 -->
+    <string name="changelog_title_v49">ReSync v1.0.49</string>
+    <string name="changelog_subtitle_v49">Histórico Local e Nuvem unificado, limpeza de jargões e notificações no Telegram</string>
+    <string name="changelog_v49_p1_title">Histórico de Backups Unificado (Local + Nuvem)</string>
+    <string name="changelog_v49_p1_desc">Agregação completa de backups do armazenamento local e do Google Drive com filtros rápidos, deduplicação e contagem exata.</string>
+    <string name="changelog_v49_p2_title">Interface Clara e Sem Jargões</string>
+    <string name="changelog_v49_p2_desc">Eliminação total de termos como snapshot, constantes ARGB_8888 e códigos técnicos, substituídos por termos humanos e amigáveis.</string>
+    <string name="changelog_v49_p3_title">Notificação Automática no Telegram</string>
+    <string name="changelog_v49_p3_desc">Envio automático de releases no canal do Telegram com changelog formatado em HTML e links diretos para download do APK.</string>
 </resources>

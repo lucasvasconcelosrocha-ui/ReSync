@@ -613,7 +613,7 @@ fun CategoryBackupScreen(
                             "messages", "sms" -> Pair("● TELEPHONY", bentoEmerald)
                             "calls" -> Pair("● CALL_LOG", bentoEmerald)
                             "contacts" -> Pair("● ${realContactsList.size} CONTATOS", bentoEmerald)
-                            "wallpaper", "wallpapers" -> Pair("● SURFACE", bentoEmerald)
+                            "wallpaper", "wallpapers" -> Pair(stringResource(R.string.cat_status_ready), bentoEmerald)
                             "wifi" -> Pair("● WPA_SUPPLICANT", bentoEmerald)
                             "dns" -> Pair("● ATIVO", bentoEmerald)
                             else -> Pair("● ROOT ATIVO", bentoEmerald)
@@ -1971,7 +1971,7 @@ fun CategoryBackupScreen(
                 }
 
                 // ==========================================
-                // 3. HISTÓRICO DE SNAPSHOTS LOCAIS
+                // 3. HISTÓRICO DE BACKUPS LOCAIS
                 // ==========================================
                 item(key = "section_local_snapshots") {
                     Card(
@@ -2058,7 +2058,7 @@ fun CategoryBackupScreen(
                 }
 
                 // ==========================================
-                // 4. HISTÓRICO DE SNAPSHOTS NO GOOGLE DRIVE
+                // 4. HISTÓRICO DE BACKUPS NO GOOGLE DRIVE
                 // ==========================================
                 item(key = "section_cloud_snapshots") {
                     Card(
@@ -2077,7 +2077,7 @@ fun CategoryBackupScreen(
                                     Icon(Icons.Default.CloudQueue, contentDescription = null, tint = bentoCyan, modifier = Modifier.size(20.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "SNAPSHOTS NO GOOGLE DRIVE (${cloudCategoryBackups.size})",
+                                        text = stringResource(R.string.cat_cloud_snapshots_history, cloudCategoryBackups.size),
                                         fontWeight = FontWeight.Bold,
                                         fontFamily = FontFamily.Monospace,
                                         color = bentoTextPrimary,
@@ -2465,7 +2465,7 @@ private fun BentoWallpaperCard(
             Spacer(modifier = Modifier.height(4.dp))
             val resStr = if (bitmap != null) "${bitmap.width}x${bitmap.height}" else stringResource(R.string.system_default)
             Text(
-                text = "$resStr • ARGB_8888",
+                text = "$resStr • " + stringResource(R.string.wallpaper_high_quality),
                 fontSize = 9.5.sp,
                 fontFamily = FontFamily.Monospace,
                 color = Color(0xFF64748B)
